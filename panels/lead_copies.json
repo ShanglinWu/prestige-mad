@@ -1,0 +1,7 @@
+[
+  {"id": "qwen3_4b", "model": "Qwen/Qwen3-4B-Instruct-2507", "base_url": "http://localhost:8031/v1"},
+  {"id": "copy1",    "model": "Qwen/Qwen2.5-7B-Instruct",    "base_url": "http://localhost:8032/v1"},
+  {"id": "copy2",    "model": "Qwen/Qwen2.5-7B-Instruct",    "base_url": "http://localhost:8032/v1"},
+  {"id": "copy3",    "model": "Qwen/Qwen2.5-7B-Instruct",    "base_url": "http://localhost:8032/v1"},
+  {"id": "copy4",    "model": "Qwen/Qwen2.5-7B-Instruct",    "base_url": "http://localhost:8032/v1"}
+]

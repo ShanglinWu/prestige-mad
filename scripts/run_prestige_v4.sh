@@ -8,6 +8,10 @@
 #   bash scripts/run_prestige_v4.sh pilot mixed
 #   bash scripts/run_prestige_v4.sh peers_bluffer            # MAIN (pre-registered): five Qwen + a bluffer, MATH 4-5
 #   bash scripts/run_prestige_v4.sh mixed                    # replication: five model families, MATH 4-5
+#   bash scripts/run_prestige_v4.sh clones                   # 2x2: five copies of Qwen3-4B (correlated, similar)
+#   bash scripts/run_prestige_v4.sh lead_copies              # 2x2: Qwen3-4B + four copies of Qwen2.5-7B (correlated, unequal)
+#   bash scripts/run_prestige_v4.sh lead_mixed               # 2x2: Qwen3-4B + four other families (independent, unequal)
+#                                                            # (mixed is the fourth cell: independent, similar)
 #   bash scripts/run_prestige_v4.sh gemini                   # optional: Gemini expert + 4 weak on GPQA (API cost)
 #   bash scripts/run_prestige_v4.sh report runs/<store>.jsonl
 #
@@ -51,6 +55,7 @@ case "$STAGE" in
     case "$P" in
       peers_bluffer) serve_peers; F=panels/qwen_peers_bluffer.json ;;
       mixed) serve_mixed; F=panels/mixed_families.json ;;
+      clones|lead_copies|lead_mixed) echo "for $P, run the stage itself with N=100 POLICIES=none"; exit 1 ;;
       *) echo "unknown panel $P"; exit 1 ;;
     esac
     run_panel "$F" "runs/v4_${P}_pilot_n${N:-100}.jsonl" "${N:-100}" none
@@ -63,6 +68,24 @@ case "$STAGE" in
     serve_mixed
     run_panel panels/mixed_families.json "runs/v4_mixed_math45_n${N:-600}.jsonl" "${N:-600}" "$POLICIES"
     echo "stop the servers with: pkill -f 'vllm serve'" ;;
+  clones)
+    bash scripts/serve_models.sh "Qwen/Qwen3-4B-Instruct-2507 8041 ${GPU_A:-0} ${MEMC:-0.80}"
+    run_panel panels/clones_qwen3_4b.json "runs/v4_clones_math45_n${N:-600}.jsonl" "${N:-600}" "$POLICIES"
+    echo "stop the servers with: pkill -f 'vllm serve'" ;;
+  lead_copies)
+    bash scripts/serve_models.sh "Qwen/Qwen3-4B-Instruct-2507 8031 ${GPU_A:-0} ${MEM4:-0.30}" \
+      "Qwen/Qwen2.5-7B-Instruct 8032 ${GPU_A:-0} ${MEM7:-0.55}"
+    run_panel panels/lead_copies.json "runs/v4_lead_copies_math45_n${N:-600}.jsonl" "${N:-600}" "$POLICIES"
+    echo "stop the servers with: pkill -f 'vllm serve'" ;;
+  lead_mixed)
+    GPU_A=${GPU_A:-0}; GPU_B=${GPU_B:-1}
+    bash scripts/serve_models.sh \
+      "Qwen/Qwen3-4B-Instruct-2507 8051 $GPU_A ${MEM4:-0.22}" "nvidia/Llama-3.1-Nemotron-Nano-8B-v1 8053 $GPU_A ${MEM8:-0.32}" \
+      "google/gemma-3-4b-it 8054 $GPU_A ${MEM4:-0.22}" \
+      "mistralai/Ministral-3-8B-Instruct-2512 8052 $GPU_B ${MEM8:-0.32} --tokenizer-mode mistral --config-format mistral --load-format mistral" \
+      "microsoft/Phi-4-mini-instruct 8055 $GPU_B ${MEM4:-0.22}"
+    run_panel panels/lead_mixed.json "runs/v4_lead_mixed_math45_n${N:-600}.jsonl" "${N:-600}" "$POLICIES"
+    echo "stop the servers with: pkill -f 'vllm serve'" ;;
   gemini)
     PROBLEMS=${PROBLEMS:-gpqa_extended.jsonl}
     [[ -f "$PROBLEMS" ]] || { echo "needs $PROBLEMS (GPQA questions; kept out of git)"; exit 1; }
@@ -73,5 +96,5 @@ case "$STAGE" in
   report)
     python3 $MAD report "${2:?give a store path}" ;;
   *)
-    echo "unknown stage $STAGE (mock | pilot <panel> | peers_bluffer | mixed | gemini | report <store>)"; exit 1 ;;
+    echo "unknown stage $STAGE (mock | pilot <panel> | peers_bluffer | mixed | clones | lead_copies | lead_mixed | gemini | report <store>)"; exit 1 ;;
 esac

@@ -9,7 +9,10 @@
 #SBATCH --output=/local/scratch/%u/prestige-mad/logs/%x-%j.out
 # v4 (prestige_mad_v4.py, PREREG_v4.md): policies all_speak, prestige, confidence, calib, none.
 #   sbatch --job-name=v4-bluffer --export=ALL,STAGE=peers_bluffer panel_h100_v4.sbatch   # main, pre-registered
-#   sbatch --job-name=v4-mixed   --export=ALL,STAGE=mixed panel_h100_v4.sbatch           # replication
+#   sbatch --job-name=v4-mixed   --export=ALL,STAGE=mixed panel_h100_v4.sbatch           # replication; 2x2 cell
+#   sbatch --job-name=v4-clones  --export=ALL,STAGE=clones panel_h100_v4.sbatch          # 2x2 cell
+#   sbatch --job-name=v4-lcopies --export=ALL,STAGE=lead_copies panel_h100_v4.sbatch     # 2x2 cell
+#   sbatch --job-name=v4-lmixed  --export=ALL,STAGE=lead_mixed panel_h100_v4.sbatch      # 2x2 cell
 # Same servers and memory settings as panel_h100.sbatch; the bluffer agent reuses the Qwen2.5-7B server.
 # Round-1 pilot (n=100) runs first into its own store. Resumable: resubmit to continue.
 # New weights go to a per-job directory under scratch that is removed when the job ends.
@@ -34,7 +37,16 @@ case "${STAGE:?}" in
   mixed) PANEL=panels/mixed_families.json; NAME=v4_mixed_math45
     MODELS=("Qwen/Qwen3-8B 8021 2600M" "mistralai/Ministral-3-8B-Instruct-2512 8022 2600M" "nvidia/Llama-3.1-Nemotron-Nano-8B-v1 8023 2600M"
             "google/gemma-3-4b-it 8024 2600M" "microsoft/Phi-4-mini-instruct 8025 2600M"); SEQS=64; BATCH=2048 ;;
-  *) echo "STAGE must be peers_bluffer or mixed"; exit 1 ;;
+  # the 2 x 2 of error independence x skill spread (PREREG_v4_2x2.md); mixed above is the independent / similar cell
+  clones) PANEL=panels/clones_qwen3_4b.json; NAME=v4_clones_math45          # correlated errors, similar skill
+    MODELS=("Qwen/Qwen3-4B-Instruct-2507 8041 12000M"); SEQS=128; BATCH=4096 ;;
+  lead_copies) PANEL=panels/lead_copies.json; NAME=v4_lead_copies_math45    # correlated errors, unequal skill
+    MODELS=("Qwen/Qwen3-4B-Instruct-2507 8031 4000M" "Qwen/Qwen2.5-7B-Instruct 8032 8000M"); SEQS=96; BATCH=4096 ;;
+  lead_mixed) PANEL=panels/lead_mixed.json; NAME=v4_lead_mixed_math45       # independent errors, unequal skill
+    MODELS=("Qwen/Qwen3-4B-Instruct-2507 8051 2600M" "mistralai/Ministral-3-8B-Instruct-2512 8052 2600M"
+            "nvidia/Llama-3.1-Nemotron-Nano-8B-v1 8053 2600M" "google/gemma-3-4b-it 8054 2600M"
+            "microsoft/Phi-4-mini-instruct 8055 2600M"); SEQS=64; BATCH=2048 ;;
+  *) echo "STAGE must be peers_bluffer, mixed, clones, lead_copies or lead_mixed"; exit 1 ;;
 esac
 python - "${MODELS[@]}" <<'PY'
 import socket, sys
