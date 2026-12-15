@@ -583,11 +583,11 @@ def answers_match(a, b) -> bool:
         return True
     # multiple choice (e.g. GPQA): truth is a single letter; accept "B", "(B)", "B)", "B. text"
     for x, y in ((na, nb), (nb, na)):
-        if re.fullmatch(r"[a-e]", y):
-            m = re.match(r"\(?([a-e])(\)|\.|:|$)", x)
+        if re.fullmatch(r"[a-j]", y):
+            m = re.match(r"\(?([a-j])(\)|\.|:|$)", x)
             if m:
                 return m.group(1) == y
-            if re.fullmatch(r"(option|answer)?\(?[a-e]\)?", x):
+            if re.fullmatch(r"(option|answer)?\(?[a-j]\)?", x):
                 return x.strip("()")[-1] == y
     if _sympy_equal(na, nb):
         return True
